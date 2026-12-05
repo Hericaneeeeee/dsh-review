@@ -38,7 +38,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/Hericaneeeeee/dsh-review.git",
-            "commit": "把这里换成 40 位 commit SHA"
+            "commit": "ff461928827e24cb6bb89a5411ca18f31f588f8c"
           },
           "engines": { "dsh": ">=0.2.2-rc.5" }
         }
