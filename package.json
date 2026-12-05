@@ -1,0 +1,47 @@
+{
+  "name": "dsh-review",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "把学习资料变成三种练法的复习卡：选择题、费曼讲解、面试框架",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  },
+  "license": "MIT",
+  "author": "何照宁",
+  "homepage": "https://github.com/你的用户名/dsh-review",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/你的用户名/dsh-review.git"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "dsh-bundle",
+    "review",
+    "spaced-repetition",
+    "quiz",
+    "ai"
+  ]
+}

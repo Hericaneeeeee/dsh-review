@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "title": { "zh": "复习插件索引", "en": "Review plugin index" },
+  "description": {
+    "zh": "何照宁的 DSH 插件索引",
+    "en": "Plugin index by He Zhaoning"
+  },
+  "metadata": {
+    "categories": {
+      "learning": { "title": { "zh": "学习", "en": "Learning" } }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-review",
+      "title": { "zh": "复习", "en": "Review" },
+      "description": {
+        "zh": "把学习资料变成三种练法的复习卡：选择题、费曼讲解、面试框架。按遗忘曲线排期，资料讲不清时还能联网核实。",
+        "en": "Turn study material into three kinds of practice: multiple choice, Feynman explanation, and interview framing. Spaced repetition, with optional web verification."
+      },
+      "author": "何照宁",
+      "homepage": "https://github.com/你的用户名/dsh-review",
+      "repository": {
+        "url": "https://github.com/你的用户名/dsh-review"
+      },
+      "metadata": {
+        "category": "learning",
+        "keywords": ["复习", "闪卡", "面试", "费曼", "spaced-repetition"],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.2.0",
+          "publishTimestamp": 1764940000,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/你的用户名/dsh-review.git",
+            "commit": "把这里换成 40 位 commit SHA"
+          },
+          "engines": { "dsh": ">=0.2.2-rc.5" }
+        }
+      ]
+    }
+  ]
+}
