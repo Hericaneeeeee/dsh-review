@@ -21,9 +21,9 @@
         "en": "Turn study material into three kinds of practice: multiple choice, Feynman explanation, and interview framing. Spaced repetition, with optional web verification."
       },
       "author": "何照宁",
-      "homepage": "https://github.com/你的用户名/dsh-review",
+      "homepage": "https://github.com/Hericaneeeeee/dsh-review",
       "repository": {
-        "url": "https://github.com/你的用户名/dsh-review"
+        "url": "https://github.com/Hericaneeeeee/dsh-review"
       },
       "metadata": {
         "category": "learning",
@@ -37,7 +37,7 @@
           "publishTimestamp": 1764940000,
           "source": {
             "type": "git",
-            "url": "https://github.com/你的用户名/dsh-review.git",
+            "url": "https://github.com/Hericaneeeeee/dsh-review.git",
             "commit": "把这里换成 40 位 commit SHA"
           },
           "engines": { "dsh": ">=0.2.2-rc.5" }
