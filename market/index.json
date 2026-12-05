@@ -38,7 +38,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/Hericaneeeeee/dsh-review.git",
-            "commit": "ff461928827e24cb6bb89a5411ca18f31f588f8c"
+            "commit": "7fd7ec094ec1f6d77840aeb88850fa6e4c7d460a"
           },
           "engines": { "dsh": ">=0.2.2-rc.5" }
         }
