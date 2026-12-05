@@ -10,7 +10,21 @@
 | 模型凭证 | 你自己的 DeepSeek API 凭证（出题、联网核实都要用） |
 | 联网搜索 | DSH 的 web_search 需要可用（用来做「联网核实」，不配也能用其他功能） |
 
-## 二、安装（四步）
+## 二、安装
+
+### 方式 A：从插件市场装（推荐）
+
+1. 打开 DSH → 插件市场（Discover）
+2. 添加索引地址：
+
+```
+https://cdn.jsdelivr.net/gh/Hericaneeeeee/dsh-review@main/market/index.json
+```
+
+3. 搜索「复习」或 `review`
+4. 点安装 → **完全退出 DSH 再重开**
+
+### 方式 B：本地文件装（四步）
 
 **第 1 步：解压**
 
