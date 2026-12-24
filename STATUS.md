@@ -47,6 +47,8 @@
 ## 已知的坑
 
 - 改完 `index.js`（Host 半）要**完全退出 DSH 再重开**才生效
+- **profile 里的 `node_modules/dsh-review` 是安装时的硬链接副本**：在源码目录改完 `client.js` 后，要 `cp` 同步到 `~/.dsh/profiles/desktop/node_modules/dsh-review/`（用补丁工具改会断开硬链接，profile 里的旧副本不会变），再重启。
+- 本机 git 配的代理 `127.0.0.1:17891` 现在连不上；直连 GitHub 可用：`git -c http.proxy= -c https.proxy= push`。
 - profile 插件**不能** `import @deepseek-ai/*`（报 ERR_MODULE_NOT_FOUND），要用裸对象注册工具
 - 升级 DSH 之后插件若加载失败，先用 `dsh-upgrade-plugin` 这份 skill 排查
 
