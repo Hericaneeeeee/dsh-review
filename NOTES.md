@@ -277,3 +277,15 @@ history 每条记：`used_hint`、`verdict`、`q`；卡片累计 `hint_streak`�
   带卡片、课堂原话、草稿和 v9 的答案规则；不走子代理、不联网。
 - 删掉「联网核实」UI 与 `review-research` 命令；备份里的 `web` 记录换成 `chat`。
 - 对话不参与排期；聊完仍用「答顺了 → 下一题 / 下次再练 → 下一题」自评（`markSelfPass`）。
+
+---
+
+# 2026-12-25 清空样例与上传资料
+
+用户要求：「先把所有的样例 和我之前上传的资料删除」。
+
+- `client.js` 里 `EMBEDDED`（2 道内置示例题）和 `MATERIALS`（3 个示例资料名）清空。
+- 默认范围 `sel` 从 `['11-24']` 改成 `[]`；题库为空时准备页给导入提示。
+- 一次性清理：`localStorage` 里所有 `dsh-review-*` 键（materials / sources / panel / chat / web / feedback / hidden / irrelevant / last-agent），
+  首次加载 v11 时跑一次，然后写标记 `dsh-review-purge-2026-12-25`。旧的上传资料（2 份，17+16 题）和进度就此清掉。
+- 界面左上角版本标记 v11。

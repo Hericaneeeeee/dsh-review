@@ -5,55 +5,9 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useRef } = React
 
-    /* ================= 内置示例题库 ================= */
-    const EMBEDDED = [
-      {
-        id: 'k01',
-        concept: '笔记的价值',
-        conceptExplain: '就是记笔记不能只图当时省事随便写几个字，而要写清楚前因后果，让几天后的自己依然看得懂、用得上。',
-        q: '为什么说「笔记是写给未来的自己的」？',
-        a: '课堂知识当天就会忘，真正决定以后能不能上手的，是当时记得够不够真。',
-        hint: '想想你一周后回看这页时的处境。',
-        src: '11-24 上午 00:00 · 提案与 Bot 矩阵',
-        quote: '你这会儿潦草几个字儿，坑的是未来。',
-        rel: 'core',
-        material: '11-24',
-        mode: 'mcq',
-        options: [
-          '知识当天就忘，能不能上手看当时记得真不真',
-          '笔记是写给老师看的，方便交作业',
-          '字写得好看，以后翻起来心情好',
-          '笔记写完就等于记住了，不用回看',
-        ],
-        correct: 0,
-      },
-      {
-        id: 'k02',
-        concept: '提案 vs 执行方案',
-        conceptExplain: '在正式花时间写详细方案或动手搭工具之前，先用简短的话把核心想法和方向拿去对齐确认，避免方向错了白忙活。',
-        q: '老师为什么反对「先把 Bot 搭出来」？',
-        a: '提案是方案开始之前先提出方案，可能被否；被否了，搭的东西全白费。',
-        hint: '顺序问题，不是能力问题。',
-        src: '11-24 上午 05:50 · 提案与 Bot 矩阵',
-        quote: '提案是在一个方案开始之前，先提出一个方案。',
-        rel: 'core',
-        material: '11-24',
-        mode: 'mcq',
-        options: [
-          '先写方案再动手，因为提案可能被否',
-          '先搭 Bot 再写方案，边做边改',
-          '提案和方案是同一件事',
-          '方案由老师定，学生只执行',
-        ],
-        correct: 0,
-      },
-    ]
-
-    const MATERIALS = [
-      { k: '11-23', n: '11-23', d: '人工智能发展史' },
-      { k: '11-24', n: '11-24', d: '提案与 Bot 矩阵' },
-      { k: '11-25', n: '11-25', d: 'Transformer 与训练' },
-    ]
+    /* 不再内置样例：题库全部来自用户导入（localStorage） */
+    const EMBEDDED = []
+    const MATERIALS = []
 
     const IMPORTS_KEY = 'dsh-review-materials-v1'
     const SRC_KEY = 'dsh-review-sources-v1'
@@ -61,6 +15,20 @@ window.__ModuleLoader__.load({
     const SKIP_KEY = 'dsh-review-irrelevant-v1'
     const CHAT_KEY = 'dsh-review-chat-v1'
     const LS = 'dsh-review-panel-v1'
+
+    // 2026-12-25：一次性清掉旧样例、上传资料、进度、对话和联网记录（只执行一次）
+    try {
+      const PURGE_FLAG = 'dsh-review-purge-2026-12-25'
+      if (!window.localStorage.getItem(PURGE_FLAG)) {
+        const drop = []
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const k = window.localStorage.key(i)
+          if (k && k.indexOf('dsh-review-') === 0) drop.push(k)
+        }
+        drop.forEach((k) => window.localStorage.removeItem(k))
+        window.localStorage.setItem(PURGE_FLAG, '1')
+      }
+    } catch (e) {}
 
     const readJson = (key, fallback) => {
       try {
@@ -853,7 +821,7 @@ window.__ModuleLoader__.load({
       const [hidden, setHidden] = useState(loadHidden())
       const [skippedIds, setSkippedIds] = useState(loadSkipped())
       const [mode, setMode] = useState('mcq') // 'mcq' | 'feynman' | 'interview'
-      const [sel, setSel] = useState(['11-24'])
+      const [sel, setSel] = useState([])
       const [all, setAll] = useState(false)
       const [count, setCount] = useState(12)
       const [screen, setScreen] = useState('setup')
@@ -1010,7 +978,7 @@ window.__ModuleLoader__.load({
       /* ---------- 左侧栏 ---------- */
       const left = h('div', { style: CSS.left },
         h('div', { style: CSS.leftTop },
-          h('div', { style: CSS.brand }, '学习复习  v10'),
+          h('div', { style: CSS.brand }, '学习复习  v11'),
           h('div', { style: CSS.leftSub }, `共 ${allCards().length} 题 · 今日到期 ${dueCount}`),
         ),
 
@@ -1084,13 +1052,17 @@ window.__ModuleLoader__.load({
         }, modeMeta[mode].title),
         h('div', { style: { fontSize: '15px', color: INK2, lineHeight: 1.75, marginBottom: '24px' } },
           '在左侧勾选你想复习的资料范围并选择模式，点击「开始复习」。遇到不熟悉的归纳词时，可直接查看对应的课程出处、课堂原定义与大白话解释。'),
+        total === 0 && h('div', {
+          style: { padding: '14px 18px', borderRadius: '12px', background: SOFT, color: INK2,
+                   fontSize: '14px', lineHeight: 1.7, marginBottom: '20px' },
+        }, '题库现在是空的。点左侧「管理资料」导入一份资料（.docx / .srt / .txt / .md），让 AI 出题后就能开始复习。'),
         h('div', {
           style: { display: 'flex', gap: '28px', flexWrap: 'wrap', paddingTop: '18px', borderTop: '1px solid ' + LINE },
         },
           h('div', { style: CSS.statI }, h('b', { style: CSS.statN }, String(total)), '勾选范围可用题'),
           h('div', { style: CSS.statI }, h('b', { style: CSS.statN }, String(count)), '本轮题量'),
           h('div', { style: CSS.statI }, h('b', { style: CSS.statN }, modeMeta[mode].title), '当前模式'),
-          h('div', { style: CSS.statI }, h('b', { style: CSS.statN }, all ? '全部资料' : sel.join(' / ')), '已选范围'),
+          h('div', { style: CSS.statI }, h('b', { style: CSS.statN }, all ? '全部资料' : (sel.length ? sel.join(' / ') : '未选资料')), '已选范围'),
         ),
       )
 
