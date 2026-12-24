@@ -35,84 +35,131 @@ function buildPrompt(title, text) {
   ].join('\n')
 }
 
-export function apply(ctx) {
-  // 联网核实：资料里没有答案时，让子代理搜索并给出行业共识
-  ctx.commands.register({
-    name: 'review-research',
-    description: '联网核实一个面试问题（内部使用）',
-    input: { hint: '<JSON: {question, context}>' },
-    handler: async ({ agent, rawInput }) => {
-      let q = ''
-      let ctxText = ''
-      try {
-        const p = JSON.parse(String(rawInput || '{}'))
-        q = String(p.question || '')
-        ctxText = String(p.context || '').slice(0, 800)
-      } catch (e) {
-        return { kind: 'error', text: '参数不是合法 JSON' }
-      }
-      if (!q) return { kind: 'error', text: '缺少 question' }
+function buildChatSystem(payload) {
+  const p = payload && typeof payload === 'object' ? payload : {}
+  const c = p.card && typeof p.card === 'object' ? p.card : {}
+  const mode = p.mode === 'interview' || p.mode === 'feynman' ? p.mode : 'mcq'
+  const modeName = mode === 'interview' ? '面试框架' : mode === 'feynman' ? '费曼模板' : '选择题卡片'
+  const lines = [
+    '你是 DeepSeek Harness「复习」面板里的 AI 教练。用户正在练一张复习卡，你可以直接回答他的追问、点评他的草稿，或给出参考答案。',
+    '',
+    '【当前卡片】',
+    '模式：' + modeName,
+  ]
+  const add = (label, value) => {
+    const s = value === undefined || value === null ? '' : String(value).trim()
+    if (s) lines.push(label + '：' + s)
+  }
+  add('知识点', c.concept)
+  add('名词解释', c.conceptExplain)
+  add('题目', p.question || c.interviewQuestion || c.feynmanQuestion || c.q)
+  if (c.q && p.question && String(c.q).trim() !== String(p.question).trim()) add('对应选择题题干', c.q)
+  if (Array.isArray(c.options) && c.options.length) {
+    lines.push('选项：' + c.options.map((x, i) => String.fromCharCode(65 + i) + '. ' + x).join(' ｜ '))
+    const ci = Number(c.correct)
+    if (Number.isInteger(ci) && ci >= 0 && ci < c.options.length) lines.push('正确选项：' + String.fromCharCode(65 + ci) + '. ' + c.options[ci])
+  }
+  add('课程标准答案', c.a)
+  add('课堂原话', c.quote)
+  add('出处', c.src)
+  if (mode === 'interview') {
+    add('面试题目', c.interviewQuestion)
+    add('已有开头', c.opening)
+    if (Array.isArray(c.bodyPoints) && c.bodyPoints.length) {
+      lines.push('已有答辩要点：')
+      for (const x of c.bodyPoints) lines.push('  - ' + x)
+    }
+    add('已有收尾', c.closing)
+    add('已有常见偏差', c.pitfall)
+  }
+  if (mode === 'feynman') {
+    add('费曼参考模板', c.feynmanTemplate)
+    if (Array.isArray(c.checkPoints) && c.checkPoints.length) lines.push('自我对照要点：' + c.checkPoints.join('；'))
+  }
+  add('提示', c.hint)
+  add('用户刚写的草稿', p.draft ? String(p.draft).slice(0, 4000) : '')
+  lines.push('')
+  lines.push('【回答规则】')
+  lines.push('- 用简体中文，直接回答用户最后一句；不寒暄、不铺垫，不说没有信息量的套话。')
+  lines.push('- 只把卡片里的资料、课堂原话和标准答案当成课程依据。资料里没有的细节不要编；确实缺依据时直说「资料未覆盖，需补充：…」。')
+  if (mode === 'interview') {
+    lines.push('- 用户问「怎么答 / 要参考框架」时，必须正面回答所问，按三段组织：【思路拆解】从哪几个维度判断；【结合课堂】资料里的依据；【落地要点】最关键的取舍或行动。不要用「总-分-总」，不要写「先明确业务目标与边界」这类空话。')
+    lines.push('- 用户贴草稿或问「哪里有问题」时，先具体指出哪里错、漏了什么，再给改好的关键句或补充要点。不要把整段答案重写成套话。')
+  } else {
+    lines.push('- 用户问答题思路、某个选项为什么错、概念没懂时，直接解释到他听懂；不要只给结论。')
+  }
+  lines.push('- 不调用工具，不输出 JSON，不复述这些规则。像面对面辅导一样，可分段，少用套话。')
+  return lines.join('\n')
+}
 
-      let agentOptions
+export function apply(ctx) {
+  // 问 AI：针对当前复习卡直接对话（不走联网搜索，直接调用当前会话的模型）
+  ctx.commands.register({
+    name: 'review-chat',
+    description: '针对当前复习卡和 AI 对话（内部使用）',
+    input: { hint: '<JSON: {mode, question, card, draft, messages}>' },
+    handler: async ({ agent, rawInput, signal }) => {
+      let payload
+      try { payload = JSON.parse(String(rawInput || '{}')) } catch (e) { return { kind: 'error', text: '参数不是合法 JSON' } }
+      const messages = (Array.isArray(payload.messages) ? payload.messages : [])
+        .map((m) => ({
+          role: m && m.role === 'assistant' ? 'assistant' : 'user',
+          text: String(m && m.text ? m.text : '').trim().slice(0, 4000),
+        }))
+        .filter((m) => m.text)
+      if (!messages.length) return { kind: 'error', text: '缺少对话内容' }
+
+      let llm = null
+      try { llm = typeof ctx.get === 'function' ? ctx.get('llm') : null } catch (e) {}
+      if (!llm) { try { llm = ctx.llm } catch (e) {} }
+      if (!llm) return { kind: 'error', text: '当前环境没有可用的 LLM 服务' }
+
+      let selection = null
       try {
         const cur = agent && agent.model && typeof agent.model.current === 'function' ? agent.model.current() : null
-        if (cur && cur.provider && cur.model) {
-          agentOptions = { provider: cur.provider, model: cur.model }
-          if (cur.reasoningEffort) agentOptions.reasoningEffort = cur.reasoningEffort
-        }
+        if (cur && cur.provider && cur.model) selection = cur
       } catch (e) {}
+      if (!selection) return { kind: 'error', text: '取不到当前会话的模型' }
 
-      const prompt = [
-        '第一步：想清楚这个问题到底在问什么。',
-        '把提问改写成 1-2 个「可以直接拿去搜索的关键词组合」：去掉「我」「我们」「你」「你会怎么」这类人称和口语，保留领域词和核心动作。',
-        '例如「模型迭代很快，你怎么保证自己的知识不过期？」→ 「AI 从业者 知识更新 学习机制」「知识半衰期 应对方法」。',
-        '',
-        '第二步：用这些关键词调用 web_search，至少调用一次；如果结果不相关，换一组词再搜。',
-        '',
-        '第三步：只输出一个 JSON 对象，不要任何解释文字：',
-        '{"query":"你实际用的搜索关键词","consensus":["要点1","要点2","要点3"],"sources":[{"title":"标题","url":"https://...","point":"这条来源支持哪个要点"}]}',
-        '',
-        '要求：',
-        '1. consensus 给 3-5 条，每条一句话，直接回答这个问题，不要复述问题本身，也不要写「要持续学习」这种空话。',
-        '2. sources 只放搜索结果里真实出现过的链接，绝对不要编造 URL。',
-        '3. 每条 source 尽量用 point 对应一条 consensus。',
-        '',
-        '问题：' + q,
-        ctxText ? ('课程资料里的相关内容（可能不足）：' + ctxText) : '',
-      ].filter(Boolean).join('\n')
+      const transcript = messages.slice(-16)
+        .map((m) => (m.role === 'assistant' ? 'AI：' : '用户：') + m.text)
+        .join('\n\n')
+      const userText = '【最近对话】\n' + transcript + '\n\n请接着回复用户最后一句。'
 
-      let act
-      try {
-        act = await ctx.subagents.startActivation({
-          provider: 'spawn',
-          label: 'review-research',
-          prompt: [{ type: 'text', text: prompt }],
-          parent: agent,
-          delivery: 'caller',
-          signal: new AbortController().signal,
-          ...(agentOptions ? { agentOptions } : {}),
-        })
-      } catch (e) {
-        return { kind: 'error', text: '启动子代理失败：' + (e && e.message ? e.message : String(e)) }
+      const controller = new AbortController()
+      const onAbort = () => controller.abort(signal && signal.reason)
+      if (signal) {
+        if (signal.aborted) return { kind: 'error', text: '已取消' }
+        signal.addEventListener('abort', onAbort, { once: true })
       }
 
+      let out = ''
+      let failed = ''
       try {
-        const r = await act.result
-        let out = ''
-        if (typeof r === 'string') out = r
-        else if (r) {
-          const o = r.output
-          if (typeof o === 'string') out = o
-          else if (Array.isArray(o)) out = o.map((x) => (typeof x === 'string' ? x : (x && (x.text || x.content)) || '')).join('')
-          else if (o && typeof o === 'object') out = o.text || JSON.stringify(o)
-          if (!out) out = (r.text || '')
+        const config = { provider: selection.provider, model: selection.model, maxTokens: 1600 }
+        if (selection.reasoningEffort) config.reasoningEffort = selection.reasoningEffort
+        const call = await llm.prepareCall(config, controller.signal)
+        const options = {
+          ...call.config,
+          system: buildChatSystem(payload),
+          messages: [{ role: 'user', content: [{ type: 'text', text: userText }] }],
+          signal: controller.signal,
         }
-        return { kind: 'success', text: String(out || '') }
+        try { if (agent.session && agent.session.id) options.sessionId = agent.session.id } catch (e) {}
+        for await (const chunk of call.stream(options)) {
+          if (chunk && chunk.type === 'text-delta') out += chunk.text || ''
+          else if (chunk && chunk.type === 'finish' && chunk.reason && (chunk.reason.kind === 'error' || chunk.reason.kind === 'aborted')) {
+            failed = (chunk.reason.failure && chunk.reason.failure.message) || '模型调用失败'
+          }
+        }
       } catch (e) {
-        return { kind: 'error', text: '联网核实失败：' + (e && e.message ? e.message : String(e)) }
+        failed = (e && e.message) ? e.message : String(e)
       } finally {
-        try { await act.dispose() } catch (e) {}
+        if (signal) signal.removeEventListener('abort', onAbort)
       }
+      const text = out.trim()
+      if (!text) return { kind: 'error', text: 'AI 没有返回内容' + (failed ? '：' + failed : '') }
+      return { kind: 'success', text }
     },
   })
 

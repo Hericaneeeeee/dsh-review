@@ -59,7 +59,7 @@ window.__ModuleLoader__.load({
     const SRC_KEY = 'dsh-review-sources-v1'
     const HIDE_KEY = 'dsh-review-hidden-v1'
     const SKIP_KEY = 'dsh-review-irrelevant-v1'
-    const WEB_KEY = 'dsh-review-web-v1'
+    const CHAT_KEY = 'dsh-review-chat-v1'
     const LS = 'dsh-review-panel-v1'
 
     const readJson = (key, fallback) => {
@@ -86,8 +86,8 @@ window.__ModuleLoader__.load({
     const loadHidden = () => readJson(HIDE_KEY, [])
     const saveHidden = (v) => writeJson(HIDE_KEY, v)
     const loadSkipped = () => readJson(SKIP_KEY, [])
-    const loadWeb = () => readJson(WEB_KEY, {})
-    const saveWebAll = (v) => writeJson(WEB_KEY, v)
+    const loadChat = () => readJson(CHAT_KEY, {})
+    const saveChatAll = (v) => writeJson(CHAT_KEY, v)
     const saveSkipped = (v) => writeJson(SKIP_KEY, v)
 
     const store = (() => {
@@ -285,37 +285,6 @@ window.__ModuleLoader__.load({
           } catch (e) {}
         }
         start = t.indexOf('[', start + 1)
-      }
-      return null
-    }
-
-    function extractObject(raw) {
-      const t = String(raw || '').replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim()
-      try { const v = JSON.parse(t); if (v && typeof v === 'object') return v } catch (e) {}
-      let start = t.indexOf('{')
-      let guard = 0
-      while (start !== -1 && guard < 40) {
-        guard += 1
-        let depth = 0, instr = false, esc = false, end = -1
-        for (let i = start; i < t.length; i++) {
-          const ch = t[i]
-          if (instr) {
-            if (esc) esc = false
-            else if (ch === '\\') esc = true
-            else if (ch === '"') instr = false
-          } else {
-            if (ch === '"') instr = true
-            else if (ch === '{') depth += 1
-            else if (ch === '}') { depth -= 1; if (depth === 0) { end = i; break } }
-          }
-        }
-        if (end > start) {
-          try {
-            const v = JSON.parse(t.slice(start, end + 1))
-            if (v && Array.isArray(v.consensus)) return v
-          } catch (e) {}
-        }
-        start = t.indexOf('{', start + 1)
       }
       return null
     }
@@ -686,6 +655,91 @@ window.__ModuleLoader__.load({
         color: INK,
         marginBottom: '10px',
       },
+      chatPanel: {
+        marginTop: '18px',
+        padding: '16px 18px',
+        borderRadius: '12px',
+        background: '#f8f9fb',
+        border: '1px solid ' + LINE,
+      },
+      chatHead: {
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: '10px',
+      },
+      chatTitle: {
+        fontSize: '15.5px',
+        fontWeight: 600,
+        color: INK,
+      },
+      chatClear: {
+        border: 0,
+        background: 'none',
+        color: MUTE,
+        fontSize: '12px',
+        cursor: 'pointer',
+        fontFamily: 'inherit',
+      },
+      chatHint: {
+        fontSize: '12.5px',
+        color: MUTE,
+        marginTop: '4px',
+        marginBottom: '10px',
+        lineHeight: 1.6,
+      },
+      chatList: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '10px',
+        margin: '12px 0',
+      },
+      chatUser: {
+        alignSelf: 'flex-end',
+        maxWidth: '88%',
+        padding: '9px 13px',
+        borderRadius: '12px',
+        background: '#e9eef7',
+        color: INK,
+        fontSize: '14px',
+        lineHeight: 1.7,
+        whiteSpace: 'pre-wrap',
+      },
+      chatAi: {
+        padding: '10px 14px',
+        borderRadius: '12px',
+        background: '#ffffff',
+        border: '1px solid ' + LINE,
+        color: INK,
+        fontSize: '14px',
+        lineHeight: 1.75,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-word',
+      },
+      chatErr: {
+        fontSize: '12.5px',
+        color: '#c0392b',
+        background: '#fdf5f4',
+        padding: '10px 12px',
+        borderRadius: '8px',
+        marginBottom: '10px',
+        lineHeight: 1.65,
+      },
+      chatInput: {
+        boxSizing: 'border-box',
+        width: '100%',
+        minHeight: '72px',
+        padding: '10px 12px',
+        borderRadius: '10px',
+        border: '1px solid #d1d1d6',
+        background: '#ffffff',
+        color: INK,
+        fontSize: '14px',
+        lineHeight: 1.6,
+        fontFamily: 'inherit',
+        resize: 'vertical',
+        marginBottom: '10px',
+      },
       btn: {
         width: '100%',
         height: '46px',
@@ -827,11 +881,11 @@ window.__ModuleLoader__.load({
       const [dragOn, setDragOn] = useState(false)
       const [genBusy, setGenBusy] = useState(false)
       const [genSlide, setGenSlide] = useState(false)
-      const [web, setWeb] = useState(loadWeb())
-      const [webBusyId, setWebBusyId] = useState(null)
-      const abortRef = useRef(null)
-      const [webErr, setWebErr] = useState('')
-      const [webOpen, setWebOpen] = useState(false)
+      const [chat, setChat] = useState(loadChat())
+      const [chatBusy, setChatBusy] = useState(false)
+      const chatAbort = useRef(null)
+      const [chatErr, setChatErr] = useState('')
+      const [chatInput, setChatInput] = useState('')
       const [notice, setNotice] = useState('')
       const [genDone, setGenDone] = useState(false)
       const [ctxMenu, setCtxMenu] = useState(null)
@@ -891,17 +945,17 @@ window.__ModuleLoader__.load({
         setI(0)
         setAnswered([])
         setSkippedCount(0)
-        cancelResearch()
-        setWebOpen(false)
-        setWebErr('')
+        cancelChat()
+        setChatErr('')
+        setChatInput('')
         resetQuestionState()
         setScreen('quiz')
       }
 
       function moveNext(nextAnswered, nextSkipped) {
-        cancelResearch()
-        setWebErr('')
-        setWebOpen(false)
+        cancelChat()
+        setChatErr('')
+        setChatInput('')
         const aList = nextAnswered || answered
         const sCount = nextSkipped !== undefined ? nextSkipped : skippedCount
         if (i + 1 >= queue.length) {
@@ -956,7 +1010,7 @@ window.__ModuleLoader__.load({
       /* ---------- 左侧栏 ---------- */
       const left = h('div', { style: CSS.left },
         h('div', { style: CSS.leftTop },
-          h('div', { style: CSS.brand }, '学习复习  v9'),
+          h('div', { style: CSS.brand }, '学习复习  v10'),
           h('div', { style: CSS.leftSub }, `共 ${allCards().length} 题 · 今日到期 ${dueCount}`),
         ),
 
@@ -1170,7 +1224,6 @@ window.__ModuleLoader__.load({
 
         mode === 'interview' && (function () {
           const iv = buildInterviewView(c, matNameOf(c.material))
-          const ivHasContent = !!(iv.summary || iv.points.length > 0 || iv.closing || iv.pitfall)
           return h('div', {},
             h('div', { style: CSS.q }, iv.question),
 
@@ -1193,8 +1246,8 @@ window.__ModuleLoader__.load({
               h('button', {
                 type: 'button',
                 style: { ...CSS.btn, flex: 1, marginTop: 0 },
-                onClick: () => setTemplateOpen(!templateOpen),
-              }, templateOpen ? '收起参考框架' : '查看参考框架'),
+                onClick: openChat,
+              }, templateOpen ? '收起 AI 对话' : '问 AI · 参考框架'),
               h('button', {
                 type: 'button',
                 style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE },
@@ -1202,86 +1255,7 @@ window.__ModuleLoader__.load({
               }, i + 1 >= queue.length ? '看小结' : '下一题'),
             ),
 
-            templateOpen && h('div', { style: CSS.templateCard },
-              ivHasContent && h('div', { style: { ...CSS.templateTitle, marginTop: 0 } }, '面试回答参考（思路拆解 → 结合课堂 → 落地要点）'),
-              !ivHasContent && h('div', { style: CSS.v }, '这张卡还没有生成面试参考（旧版题目），可以自评或回资料管理重新出题。'),
-              iv.summary && h('div', { style: CSS.k }, '正面回答'),
-              iv.summary && h('div', { style: CSS.v }, iv.summary),
-              iv.points.length > 0 && h('div', { style: CSS.k }, '答题要点'),
-              iv.points.map((pt, idx) => h('div', { key: idx, style: CSS.v }, pt)),
-              iv.closing && h('div', { style: CSS.k }, '收尾'),
-              iv.closing && h('div', { style: CSS.v }, iv.closing),
-              iv.pitfall && h('div', { style: CSS.k }, '常见偏差'),
-              iv.pitfall && h('div', { style: CSS.quote }, iv.pitfall),
-
-              h('div', { style: { display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' } },
-                h('button', {
-                  type: 'button',
-                  style: { ...CSS.btn, flex: 1, marginTop: 0 },
-                  onClick: () => markSelfPass(true),
-                }, '框架已对齐 → 下一题'),
-                h('button', {
-                  type: 'button',
-                  style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE },
-                  onClick: () => markSelfPass(false),
-                }, '下次再练这题 → 下一题'),
-              ),
-            ),
-          )
-        })(),
-        (function () {
-          const qText = mode === 'interview'
-            ? buildInterviewView(c, matNameOf(c.material)).question
-            : mode === 'feynman'
-              ? buildFeynmanView(c, matNameOf(c.material)).question
-              : c.q
-          const rec = web[c.id]
-          return h('div', { style: { marginTop: '26px', paddingTop: '18px', borderTop: '1px solid ' + LINE } },
-            h('div', { style: { display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' } },
-              h('div', { style: { fontSize: '13.5px', color: INK2 } }, '资料里讲得不够？'),
-
-              !rec && h('button', {
-                type: 'button',
-                disabled: webBusyId === c.id,
-                style: { ...CSS.chip, ...(webBusyId === c.id ? { color: MUTE, cursor: 'wait' } : {}) },
-                onClick: () => research(qText),
-              }, webBusyId === c.id ? '联网搜索中…（约 30–60 秒）' : '联网核实'),
-
-              rec && !webOpen && h('button', {
-                type: 'button',
-                style: CSS.chip,
-                onClick: () => setWebOpen(true),
-              }, '查看上次的参考 · ' + new Date(rec.at).toLocaleDateString('zh-CN')),
-
-              rec && webOpen && h('button', {
-                type: 'button',
-                disabled: webBusyId === c.id,
-                style: { ...CSS.chip, ...(webBusyId === c.id ? { color: MUTE, cursor: 'wait' } : {}) },
-                onClick: () => research(qText),
-              }, webBusyId === c.id ? '重新搜索中…' : '重新搜索'),
-            ),
-            webErr && h('div', {
-              style: { marginTop: '10px', fontSize: '12.5px', color: '#c0392b', background: '#fdf5f4',
-                       padding: '10px 12px', borderRadius: '8px', lineHeight: 1.65 },
-            }, webErr),
-            rec && webOpen && h('div', {
-              style: { marginTop: '14px', padding: '16px 18px', borderRadius: '12px',
-                       background: '#f8f9fb', border: '1px solid ' + LINE },
-            },
-              h('div', { style: { fontSize: '13px', fontWeight: 600, color: INK2, marginBottom: '4px' } },
-                '联网参考 · ' + new Date(rec.at).toLocaleString('zh-CN') + '（来自网络，非课程内容）'),
-              rec.query && h('div', { style: { fontSize: '12px', color: MUTE, marginBottom: '8px' } },
-                '检索词：' + rec.query),
-              rec.answer.map((t, k) => h('div', {
-                key: k, style: { fontSize: '14px', lineHeight: 1.75, color: INK, marginBottom: '6px' },
-              }, '· ' + t)),
-              rec.sources.length > 0 && h('div', { style: { marginTop: '12px', paddingTop: '10px', borderTop: '1px solid ' + LINE } },
-                h('div', { style: { fontSize: '12px', color: MUTE, marginBottom: '6px' } }, '来源'),
-                rec.sources.map((x, k) => h('div', {
-                  key: k, style: { fontSize: '12px', color: INK2, lineHeight: 1.7, wordBreak: 'break-all' },
-                }, (k + 1) + '. ' + (x.title || '未命名') + (x.url ? ' — ' + x.url : '') + (x.point ? '（' + x.point + '）' : ''))),
-              ),
-            ),
+            templateOpen && renderChatPanel(c),
           )
         })(),
 
@@ -1312,8 +1286,8 @@ window.__ModuleLoader__.load({
             setAnswered([])
             setSkippedCount(0)
             setNotice('')
-            setWebOpen(false)
-            setWebErr('')
+            setChatErr('')
+            setChatInput('')
             resetQuestionState()
             setScreen('quiz')
           },
@@ -1381,7 +1355,7 @@ window.__ModuleLoader__.load({
           sources: loadSources(),
           hidden: loadHidden(),
           skipped: loadSkipped(),
-          web: loadWeb(),
+          chat: loadChat(),
         }
         const blob = new window.Blob([JSON.stringify(payload, null, 1)], { type: 'application/json' })
         const url = window.URL.createObjectURL(blob)
@@ -1404,13 +1378,13 @@ window.__ModuleLoader__.load({
               window.alert('这不是复习插件的备份文件。')
               return
             }
-            if (!window.confirm('恢复备份会覆盖当前的题库、进度和联网记录，确定吗？')) return
+            if (!window.confirm('恢复备份会覆盖当前的题库、进度和 AI 对话记录，确定吗？')) return
             store.set(d.panel || {})
             saveImports(d.imports || []); setImports(d.imports || [])
             writeJson(SRC_KEY, d.sources || {})
             saveHidden(d.hidden || []); setHidden(d.hidden || [])
             saveSkipped(d.skipped || []); setSkippedIds(d.skipped || [])
-            saveWebAll(d.web || {}); setWeb(d.web || {})
+            saveChatAll(d.chat || {}); setChat(d.chat || {})
             window.alert('已恢复：' + (d.imports || []).length + ' 份资料')
             setScreen('setup')
           } catch (e) {
@@ -1420,58 +1394,186 @@ window.__ModuleLoader__.load({
         r.readAsText(file)
       }
 
-      function cancelResearch() {
-        if (abortRef.current) {
-          try { abortRef.current.abort() } catch (e) {}
-          abortRef.current = null
+      function cancelChat() {
+        if (chatAbort.current) {
+          try { chatAbort.current.abort() } catch (e) {}
+          chatAbort.current = null
         }
-        setWebBusyId(null)
+        setChatBusy(false)
       }
 
-      async function research(question) {
+      function questionOfCard(c) {
+        if (!c) return ''
+        if (mode === 'interview') return buildInterviewView(c, matNameOf(c.material)).question
+        if (mode === 'feynman') return buildFeynmanView(c, matNameOf(c.material)).question
+        return c.q || ''
+      }
+
+      function chatCardOf(c) {
+        return {
+          concept: c.concept || '',
+          conceptExplain: c.conceptExplain || '',
+          q: c.q || '',
+          options: c.options || [],
+          correct: c.correct,
+          a: c.a || '',
+          hint: c.hint || '',
+          src: c.src || '',
+          quote: c.quote || '',
+          feynmanQuestion: c.feynmanQuestion || '',
+          feynmanTemplate: c.feynmanTemplate || '',
+          checkPoints: c.checkPoints || [],
+          interviewQuestion: c.interviewQuestion || '',
+          opening: c.opening || '',
+          bodyPoints: c.bodyPoints || [],
+          closing: c.closing || '',
+          pitfall: c.pitfall || '',
+        }
+      }
+
+      function putChat(cid, msgs) {
+        const all = { ...loadChat() }
+        if (msgs && msgs.length) all[cid] = { messages: msgs, at: new Date().toISOString() }
+        else delete all[cid]
+        saveChatAll(all)
+        setChat(all)
+      }
+
+      async function sendChat(text) {
         const c = queue[i]
-        if (!c || !question) return
-        cancelResearch()
+        if (!c || chatBusy || chatAbort.current) return
+        const msg = String(text === undefined || text === null ? '' : text).trim()
+        if (!msg) return
+        const old = Array.isArray(chat[c.id] && chat[c.id].messages) ? chat[c.id].messages : []
+        const thread = old.concat([{ role: 'user', text: msg }])
+        putChat(c.id, thread)
+        setChatInput('')
+        setChatErr('')
+        setChatBusy(true)
         const ctl = new window.AbortController()
-        abortRef.current = ctl
-        setWebBusyId(c.id)
-        setWebErr('')
+        chatAbort.current = ctl
         try {
           const ids = candidateIds()
           if (!ids.length) throw new Error('没有可用会话')
           const body = JSON.stringify({
-            question,
-            context: [c.concept, c.a, c.quote].filter(Boolean).join(' / '),
+            mode,
+            question: questionOfCard(c),
+            card: chatCardOf(c),
+            draft: draftText,
+            messages: thread.slice(-16),
           })
           let res = null
+          let lastErr = ''
           for (const id of ids.slice(0, 6)) {
             let r
-            try { r = await CTX.remote.commands.execute(id, '/review-research ' + body, [], ctl.signal) } catch (e) {
+            try {
+              r = await CTX.remote.commands.execute(id, '/review-chat ' + body, [], ctl.signal)
+            } catch (e) {
               if (ctl.signal.aborted) return
+              lastErr = (e && e.message ? e.message : String(e)).slice(0, 200)
               continue
             }
             if (r && r.ok && r.value && r.value.result) { res = r.value.result; break }
+            lastErr = (r && r.error && r.error.code) ? r.error.code : JSON.stringify(r).slice(0, 160)
           }
-          if (!res) throw new Error('所有会话都不可用')
-          if (res.kind !== 'success') throw new Error(String(res.text || '').slice(0, 300))
-          const obj = extractObject(res.text)
-          if (!obj) throw new Error('返回里没解析出结论：' + String(res.text || '').slice(0, 180))
-          const all = { ...loadWeb() }
-          all[c.id] = {
-            query: String(obj.query || ''),
-            answer: (obj.consensus || []).map(String),
-            sources: (obj.sources || []).map((x) => ({ title: String(x.title || ''), url: String(x.url || ''), point: String(x.point || '') })),
-            at: new Date().toISOString(),
-          }
-          saveWebAll(all); setWeb(all)
+          if (!res) throw new Error(lastErr || '所有会话都不可用')
+          if (res.kind !== 'success') throw new Error(String(res.text || '').slice(0, 400))
+          const reply = String(res.text || '').trim()
+          if (!reply) throw new Error('AI 没有返回内容')
+          putChat(c.id, thread.concat([{ role: 'assistant', text: reply }]))
         } catch (e) {
-          if (!ctl.signal.aborted) setWebErr('联网核实失败：' + (e && e.message ? e.message : String(e)))
+          if (!ctl.signal.aborted) setChatErr('AI 回答失败：' + (e && e.message ? e.message : String(e)))
         } finally {
-          if (abortRef.current === ctl) {
-            abortRef.current = null
-            setWebBusyId(null)
+          if (chatAbort.current === ctl) {
+            chatAbort.current = null
+            setChatBusy(false)
           }
         }
+      }
+
+      function openChat() {
+        const c = queue[i]
+        if (!c) return
+        if (templateOpen) { setTemplateOpen(false); return }
+        setTemplateOpen(true)
+        setChatErr('')
+        const history = Array.isArray(chat[c.id] && chat[c.id].messages) ? chat[c.id].messages : []
+        if (history.length) return
+        const myDraft = String(draftText || '').trim()
+        const starter = myDraft
+          ? '请按【思路拆解】【结合课堂】【落地要点】给我这道题的参考答案，并指出我这份草稿哪里有问题、漏了什么：\n' + myDraft
+          : '请按【思路拆解】【结合课堂】【落地要点】给我这道题的参考答案。'
+        sendChat(starter)
+      }
+
+      function clearChat() {
+        const c = queue[i]
+        if (!c) return
+        if (!window.confirm('清空这道题的 AI 对话？')) return
+        cancelChat()
+        putChat(c.id, [])
+        setChatErr('')
+      }
+
+      function renderChatPanel(c) {
+        const history = Array.isArray(chat[c.id] && chat[c.id].messages) ? chat[c.id].messages : []
+        const canSend = !chatBusy && !!String(chatInput || '').trim()
+        return h('div', { style: CSS.chatPanel },
+          h('div', { style: CSS.chatHead },
+            h('div', { style: CSS.chatTitle }, '和 AI 聊这道题'),
+            history.length > 0 && h('button', {
+              type: 'button',
+              style: CSS.chatClear,
+              onClick: clearChat,
+            }, '清空对话'),
+          ),
+          h('div', { style: CSS.chatHint }, '结合这张卡、课堂原话和你上面的草稿直接回答；资料没依据时会直说。'),
+          history.length > 0 && h('div', { style: CSS.chatList },
+            history.map((m, k) => h('div', {
+              key: k,
+              style: m.role === 'user' ? CSS.chatUser : CSS.chatAi,
+            }, m.text)),
+          ),
+          chatErr && h('div', { style: CSS.chatErr }, chatErr),
+          h('textarea', {
+            value: chatInput,
+            onChange: (e) => setChatInput(e.target.value),
+            placeholder: '哪里不对、哪里不懂，直接问…（⌘/Ctrl + Enter 发送）',
+            style: CSS.chatInput,
+            onKeyDown: (e) => {
+              if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault()
+                sendChat(chatInput)
+              }
+            },
+          }),
+          h('div', { style: { display: 'flex', gap: '10px', marginBottom: '14px' } },
+            h('button', {
+              type: 'button',
+              disabled: !canSend,
+              style: { ...CSS.btn, flex: 1, marginTop: 0, ...(canSend ? {} : CSS.btnDim) },
+              onClick: () => sendChat(chatInput),
+            }, chatBusy ? 'AI 正在回答…' : '发送'),
+            h('button', {
+              type: 'button',
+              disabled: chatBusy,
+              style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE, ...(chatBusy ? CSS.btnDim : {}) },
+              onClick: () => sendChat('请再给我一份这道题的参考答案。'),
+            }, '再要一份参考'),
+          ),
+          h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+            h('button', {
+              type: 'button',
+              style: { ...CSS.btn, flex: 1, marginTop: 0 },
+              onClick: () => markSelfPass(true),
+            }, '答顺了 → 下一题'),
+            h('button', {
+              type: 'button',
+              style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE },
+              onClick: () => markSelfPass(false),
+            }, '下次再练 → 下一题'),
+          ),
+        )
       }
 
       async function generate() {
@@ -1599,7 +1701,7 @@ window.__ModuleLoader__.load({
 
           h('div', { style: { marginTop: '18px', paddingTop: '16px', borderTop: '1px solid ' + LINE } },
             h('div', { style: { fontSize: '12.5px', color: MUTE, marginBottom: '10px' } },
-              '备份：把题库、进度和联网记录存成一个文件，换设备时导回来。'),
+              '备份：把题库、进度和 AI 对话记录存成一个文件，换设备时导回来。'),
             h('div', { style: { display: 'flex', gap: '8px', flexWrap: 'wrap' } },
               h('button', {
                 type: 'button',

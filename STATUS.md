@@ -11,7 +11,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | 0.2.0 |
+| 版本 | 0.2.0（界面左上角标记 v10） |
 | 仓库 | https://github.com/Hericaneeeeee/dsh-review （最新提交见 `git log -1`） |
 | 市场索引 | https://raw.githubusercontent.com/Hericaneeeeee/dsh-review/main/market/index.json |
 | 安装 | 桌面 profile 的 bundles 里有 `dsh-review`，依赖指向本目录 |
@@ -34,7 +34,7 @@
 
 - 三种练法：**选择题 / 费曼模板 / 面试框架**
 - 资料导入：.docx / .srt / .txt / .md
-- **联网核实**：资料答不了时，先提炼检索关键词再搜，结果与课程内容并列、来源可查
+- ~~**联网核实**~~：已删（2026-12-25）；**面试参考框架改成直接和 AI 对话**（`review-chat` 命令，走当前会话的模型）
 - 备份
 - 插件市场索引 + 市场安装方式
 - **面试模式与 v9 对齐**（2026-12-25）：界面/文档去掉「总-分-总」，改为「思路拆解 → 结合课堂 → 落地要点」
