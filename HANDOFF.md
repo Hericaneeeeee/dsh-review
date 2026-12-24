@@ -1,3 +1,5 @@
+> ⚠️ 这份是 2026-12-05 写给 GrokBot 的发布操作单，**已执行完毕**（仓库已有 5 个提交、remote 已配）。留档用；当前状态看 `STATUS.md`。
+
 # 交给 GrokBot 的操作说明
 
 这是一个 **DeepSeek Harness（DSH）插件包**，需要发布到 GitHub，并生成一个「插件市场索引」。

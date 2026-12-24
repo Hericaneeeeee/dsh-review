@@ -174,7 +174,6 @@ window.__ModuleLoader__.load({
 
     function buildInterviewView(item, matName) {
       const anchor = buildAnchorInfo(item, matName)
-      const baseAnswer = item.a || (item.options && item.options[item.correct]) || '按目标拆解、方案取舍、落地验证三步作答。'
       return {
         anchor,
         question: item.interviewQuestion || (
@@ -951,7 +950,7 @@ window.__ModuleLoader__.load({
       const modeMeta = {
         mcq: { title: '选择题卡片', desc: '点选即看解析，轻松过一遍' },
         feynman: { title: '费曼模板', desc: '附课程与原定义 + 大白话参考模板' },
-        interview: { title: '面试框架', desc: '附课程与原定义 + 总分总高分框架' },
+        interview: { title: '面试框架', desc: '附课程与原定义 + 思路拆解、课堂依据、落地要点' },
       }
 
       /* ---------- 左侧栏 ---------- */
@@ -1171,6 +1170,7 @@ window.__ModuleLoader__.load({
 
         mode === 'interview' && (function () {
           const iv = buildInterviewView(c, matNameOf(c.material))
+          const ivHasContent = !!(iv.summary || iv.points.length > 0 || iv.closing || iv.pitfall)
           return h('div', {},
             h('div', { style: CSS.q }, iv.question),
 
@@ -1182,11 +1182,11 @@ window.__ModuleLoader__.load({
 
             anchorOpen && renderAnchorBlock(iv.anchor),
 
-            h('div', { style: CSS.draftTip }, '本地「总-分-总」思路草稿（可留空，不发给 AI 评分；建议先列 2~3 条核心要点）'),
+            h('div', { style: CSS.draftTip }, '本地答题草稿（可留空，不发给 AI 评分；建议按【思路拆解】【结合课堂】【落地要点】列关键词）'),
             h('textarea', {
               value: draftText,
               onChange: (e) => setDraftText(e.target.value),
-              placeholder: '总：先一句话定调...\n分：1) ... 2) ...\n总：最后收束到业务价值...',
+              placeholder: '思路拆解：从哪几个维度判断…\n结合课堂：资料里的依据…\n落地要点：最关键的行动或取舍…',
               style: CSS.draftBox,
             }),
             h('div', { style: { display: 'flex', gap: '10px', marginTop: '12px' } },
@@ -1194,7 +1194,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 style: { ...CSS.btn, flex: 1, marginTop: 0 },
                 onClick: () => setTemplateOpen(!templateOpen),
-              }, templateOpen ? '收起参考框架' : '查看高分框架'),
+              }, templateOpen ? '收起参考框架' : '查看参考框架'),
               h('button', {
                 type: 'button',
                 style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE },
@@ -1203,14 +1203,15 @@ window.__ModuleLoader__.load({
             ),
 
             templateOpen && h('div', { style: CSS.templateCard },
-              h('div', { style: { ...CSS.templateTitle, marginTop: 0 } }, '高分回答结构参考（总 - 分 - 总）'),
-              iv.summary && h('div', { style: CSS.k }, '破题总述'),
+              ivHasContent && h('div', { style: { ...CSS.templateTitle, marginTop: 0 } }, '面试回答参考（思路拆解 → 结合课堂 → 落地要点）'),
+              !ivHasContent && h('div', { style: CSS.v }, '这张卡还没有生成面试参考（旧版题目），可以自评或回资料管理重新出题。'),
+              iv.summary && h('div', { style: CSS.k }, '正面回答'),
               iv.summary && h('div', { style: CSS.v }, iv.summary),
-              iv.points.length > 0 && h('div', { style: CSS.k }, '分点展开'),
+              iv.points.length > 0 && h('div', { style: CSS.k }, '答题要点'),
               iv.points.map((pt, idx) => h('div', { key: idx, style: CSS.v }, pt)),
-              iv.closing && h('div', { style: CSS.k }, '总结收尾'),
+              iv.closing && h('div', { style: CSS.k }, '收尾'),
               iv.closing && h('div', { style: CSS.v }, iv.closing),
-              iv.pitfall && h('div', { style: CSS.k }, '常见空话陷阱'),
+              iv.pitfall && h('div', { style: CSS.k }, '常见偏差'),
               iv.pitfall && h('div', { style: CSS.quote }, iv.pitfall),
 
               h('div', { style: { display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' } },
