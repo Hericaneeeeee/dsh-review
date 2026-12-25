@@ -289,3 +289,14 @@ history 每条记：`used_hint`、`verdict`、`q`；卡片累计 `hint_streak`�
 - 一次性清理：`localStorage` 里所有 `dsh-review-*` 键（materials / sources / panel / chat / web / feedback / hidden / irrelevant / last-agent），
   首次加载 v11 时跑一次，然后写标记 `dsh-review-purge-2026-12-25`。旧的上传资料（2 份，17+16 题）和进度就此清掉。
 - 界面左上角版本标记 v11。
+
+---
+
+# 2026-12-25 v12：三种模式都接上问 AI
+
+用户指出 v10 只改了面试模式的 AI 对话，选择题和费曼还是旧样子。
+
+- 选择题：答完后「还是不懂？问 AI」→ 自动带上本次选的选项去问；不显示自评按钮。
+- 费曼模板：原「查看参考模板」静态内容 → 「问 AI · 参考模板」对话框，自动带上草稿。
+- `aiOpen` 开关和按卡片 id 存的对话三种模式共用；`renderChatPanel(c, withSelfPass)`，选择题不显示自评。
+- `modeMeta` 描述、README、DETAIL 同步。界面左上角版本标记 v12。

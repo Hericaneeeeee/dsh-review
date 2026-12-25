@@ -837,7 +837,7 @@ window.__ModuleLoader__.load({
       // 费曼 / 面试本地状态（不发给 AI 评分）
       const [anchorOpen, setAnchorOpen] = useState(false)
       const [draftText, setDraftText] = useState('')
-      const [templateOpen, setTemplateOpen] = useState(false)
+      const [aiOpen, setAiOpen] = useState(false)
 
       // 统计与导入状态
       const [answered, setAnswered] = useState([])
@@ -901,7 +901,7 @@ window.__ModuleLoader__.load({
         setHintOpen(false)
         setAnchorOpen(false)
         setDraftText('')
-        setTemplateOpen(false)
+        setAiOpen(false)
       }
 
       function start() {
@@ -970,15 +970,15 @@ window.__ModuleLoader__.load({
       const total = all ? allCards().length : allCards().filter((c) => sel.includes(c.material)).length
 
       const modeMeta = {
-        mcq: { title: '选择题卡片', desc: '点选即看解析，轻松过一遍' },
-        feynman: { title: '费曼模板', desc: '附课程与原定义 + 大白话参考模板' },
+        mcq: { title: '选择题卡片', desc: '点选即看解析；不懂直接问 AI' },
+        feynman: { title: '费曼模板', desc: '附课程与原定义 + 大白话模板，直接问 AI' },
         interview: { title: '面试框架', desc: '附课程与原定义 + 思路拆解、课堂依据、落地要点' },
       }
 
       /* ---------- 左侧栏 ---------- */
       const left = h('div', { style: CSS.left },
         h('div', { style: CSS.leftTop },
-          h('div', { style: CSS.brand }, '学习复习  v11'),
+          h('div', { style: CSS.brand }, '学习复习  v12'),
           h('div', { style: CSS.leftSub }, `共 ${allCards().length} 题 · 今日到期 ${dueCount}`),
         ),
 
@@ -1132,6 +1132,14 @@ window.__ModuleLoader__.load({
             c.conceptExplain && h('div', { style: CSS.v }, c.conceptExplain),
           ),
 
+          revealed && !aiOpen && h('button', {
+            type: 'button',
+            style: { ...CSS.chip, width: '100%', padding: '11px 14px', textAlign: 'center', marginTop: '14px' },
+            onClick: openChat,
+          }, '还是不懂？问 AI'),
+
+          revealed && aiOpen && renderChatPanel(c, false),
+
           revealed && h('button', {
             type: 'button',
             style: CSS.btn,
@@ -1163,8 +1171,8 @@ window.__ModuleLoader__.load({
               h('button', {
                 type: 'button',
                 style: { ...CSS.btn, flex: 1, marginTop: 0 },
-                onClick: () => setTemplateOpen(!templateOpen),
-              }, templateOpen ? '收起参考模板' : '查看参考模板'),
+                onClick: openChat,
+              }, aiOpen ? '收起 AI 对话' : '问 AI · 参考模板'),
               h('button', {
                 type: 'button',
                 style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE },
@@ -1172,25 +1180,7 @@ window.__ModuleLoader__.load({
               }, i + 1 >= queue.length ? '看小结' : '下一题'),
             ),
 
-            templateOpen && h('div', { style: CSS.templateCard },
-              h('div', { style: { ...CSS.templateTitle, marginTop: 0 } }, '大白话讲透参考模板'),
-              h('div', { style: CSS.v }, fv.template),
-              h('div', { style: CSS.k }, '自我对照要点'),
-              fv.checkPoints.map((pt, idx) => h('div', { key: idx, style: CSS.v }, '· ' + pt)),
-
-              h('div', { style: { display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' } },
-                h('button', {
-                  type: 'button',
-                  style: { ...CSS.btn, flex: 1, marginTop: 0 },
-                  onClick: () => markSelfPass(true),
-                }, '对照后觉得已掌握 → 下一题'),
-                h('button', {
-                  type: 'button',
-                  style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE },
-                  onClick: () => markSelfPass(false),
-                }, '还需再顺一遍 → 下一题'),
-              ),
-            ),
+            aiOpen && renderChatPanel(c, true),
           )
         })(),
 
@@ -1219,7 +1209,7 @@ window.__ModuleLoader__.load({
                 type: 'button',
                 style: { ...CSS.btn, flex: 1, marginTop: 0 },
                 onClick: openChat,
-              }, templateOpen ? '收起 AI 对话' : '问 AI · 参考框架'),
+              }, aiOpen ? '收起 AI 对话' : '问 AI · 参考框架'),
               h('button', {
                 type: 'button',
                 style: { ...CSS.btn, ...CSS.btnGhost, flex: 1, marginTop: 0, border: '1px solid ' + LINE },
@@ -1227,7 +1217,7 @@ window.__ModuleLoader__.load({
               }, i + 1 >= queue.length ? '看小结' : '下一题'),
             ),
 
-            templateOpen && renderChatPanel(c),
+            aiOpen && renderChatPanel(c, true),
           )
         })(),
 
@@ -1463,19 +1453,41 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function chatStarter(c) {
+        const myDraft = String(draftText || '').trim()
+        if (mode === 'interview') {
+          return myDraft
+            ? '请按【思路拆解】【结合课堂】【落地要点】给我这道题的参考答案，并指出我这份草稿哪里有问题、漏了什么：\n' + myDraft
+            : '请按【思路拆解】【结合课堂】【落地要点】给我这道题的参考答案。'
+        }
+        if (mode === 'feynman') {
+          return myDraft
+            ? '请用大白话讲清这道题，给我一份参考模板，并指出我这份草稿哪里有问题、漏了什么：\n' + myDraft
+            : '请用大白话讲清这道题，给我一份参考模板。'
+        }
+        const opts = Array.isArray(c.options) ? c.options : []
+        const pickedText = picked !== null && picked !== undefined && opts[picked] !== undefined
+          ? String.fromCharCode(65 + picked) + '. ' + opts[picked] : ''
+        const rightText = opts[c.correct] !== undefined
+          ? String.fromCharCode(65 + c.correct) + '. ' + opts[c.correct] : ''
+        if (pickedText && picked === c.correct) {
+          return '我选了 ' + pickedText + '，选对了但还没完全懂。请讲清这道题，并说说其它选项为什么不对。'
+        }
+        if (pickedText) {
+          return '我选了 ' + pickedText + '，但正确答案是 ' + rightText + '。我哪里想错了？请讲讲这道题。'
+        }
+        return '请讲讲这道题该怎么做' + (rightText ? '，为什么正确答案是 ' + rightText : '') + '。'
+      }
+
       function openChat() {
         const c = queue[i]
         if (!c) return
-        if (templateOpen) { setTemplateOpen(false); return }
-        setTemplateOpen(true)
+        if (aiOpen) { setAiOpen(false); return }
+        setAiOpen(true)
         setChatErr('')
         const history = Array.isArray(chat[c.id] && chat[c.id].messages) ? chat[c.id].messages : []
         if (history.length) return
-        const myDraft = String(draftText || '').trim()
-        const starter = myDraft
-          ? '请按【思路拆解】【结合课堂】【落地要点】给我这道题的参考答案，并指出我这份草稿哪里有问题、漏了什么：\n' + myDraft
-          : '请按【思路拆解】【结合课堂】【落地要点】给我这道题的参考答案。'
-        sendChat(starter)
+        sendChat(chatStarter(c))
       }
 
       function clearChat() {
@@ -1487,7 +1499,7 @@ window.__ModuleLoader__.load({
         setChatErr('')
       }
 
-      function renderChatPanel(c) {
+      function renderChatPanel(c, withSelfPass) {
         const history = Array.isArray(chat[c.id] && chat[c.id].messages) ? chat[c.id].messages : []
         const canSend = !chatBusy && !!String(chatInput || '').trim()
         return h('div', { style: CSS.chatPanel },
@@ -1499,7 +1511,9 @@ window.__ModuleLoader__.load({
               onClick: clearChat,
             }, '清空对话'),
           ),
-          h('div', { style: CSS.chatHint }, '结合这张卡、课堂原话和你上面的草稿直接回答；资料没依据时会直说。'),
+          h('div', { style: CSS.chatHint }, mode === 'mcq'
+            ? '结合这道题、选项和课堂原话直接回答；资料没依据时会直说。'
+            : '结合这张卡、课堂原话和你上面的草稿直接回答；资料没依据时会直说。'),
           history.length > 0 && h('div', { style: CSS.chatList },
             history.map((m, k) => h('div', {
               key: k,
@@ -1533,7 +1547,7 @@ window.__ModuleLoader__.load({
               onClick: () => sendChat('请再给我一份这道题的参考答案。'),
             }, '再要一份参考'),
           ),
-          h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+          withSelfPass && h('div', { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
             h('button', {
               type: 'button',
               style: { ...CSS.btn, flex: 1, marginTop: 0 },
